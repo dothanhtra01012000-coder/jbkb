@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>越語即時語音翻譯 (vi-VN → 繁體中文)</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --surface-color: #1e293b;
+      --surface-border: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #22c55e;
+      --accent-red: #ef4444;
+      --accent-amber: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--surface-border);
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background-color: var(--surface-color);
+      border: 1px solid var(--surface-border);
+      color: var(--text-secondary);
+    }
+
+    .badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--text-secondary);
+    }
+
+    .badge.listening {
+      color: #dcfce7;
+      border-color: var(--accent-green);
+      background-color: rgba(34, 197, 94, 0.15);
+    }
+
+    .badge.listening .dot {
+      background-color: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+      animation: pulse 1.4s infinite;
+    }
+
+    .badge.translating {
+      color: #fef3c7;
+      border-color: var(--accent-amber);
+      background-color: rgba(245, 158, 11, 0.15);
+    }
+
+    .badge.translating .dot {
+      background-color: var(--accent-amber);
+    }
+
+    .badge.error {
+      color: #fee2e2;
+      border-color: var(--accent-red);
+      background-color: rgba(239, 68, 68, 0.15);
+    }
+
+    .badge.error .dot {
+      background-color: var(--accent-red);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.25); }
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-size: 1rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #toggleBtn {
+      background-color: var(--accent-blue);
+      color: #0f172a;
+    }
+
+    #toggleBtn:hover {
+      background-color: #7dd3fc;
+      transform: translateY(-1px);
+    }
+
+    #toggleBtn.active {
+      background-color: var(--accent-red);
+      color: #fff;
+    }
+
+    #toggleBtn.active:hover {
+      background-color: #f87171;
+    }
+
+    #clearBtn {
+      background-color: var(--surface-color);
+      color: var(--text-primary);
+      border: 1px solid var(--surface-border);
+    }
+
+    #clearBtn:hover {
+      background-color: #334155;
+    }
+
+    .card {
+      background-color: var(--surface-color);
+      border: 1px solid var(--surface-border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #zhOutput {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 700;
+      line-height: 1.4;
+      color: #ffffff;
+      min-height: 120px;
+      word-break: break-word;
+    }
+
+    #zhOutput.placeholder {
+      color: #475569;
+      font-weight: 400;
+      font-size: 1.5rem;
+    }
+
+    #viOutput {
+      font-size: clamp(1.1rem, 2.5vw, 1.4rem);
+      line-height: 1.5;
+      color: var(--accent-blue);
+      min-height: 50px;
+      word-break: break-word;
+    }
+
+    #viInterim {
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      padding: 12px 14px;
+      background-color: rgba(15, 23, 42, 0.6);
+      border-left: 3px solid var(--accent-blue);
+      border-radius: 8px;
+    }
+
+    .history-item .h-zh {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .history-item .h-vi {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .notice {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    .notice code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--accent-amber);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎙️ 越語即時語音翻譯</h1>
+      <div class="status-bar">
+        <div id="statusBadge" class="badge">
+          <span class="dot"></span>
+          <span id="statusText">待命</span>
+        </div>
+        <div class="badge">
+          延遲：<span id="latencyText">--</span> ms
+        </div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <button id="toggleBtn">開始收音</button>
+      <button id="clearBtn">清除畫面</button>
+    </div>
+
+    <section class="card">
+      <div class="card-label">
+        <span>繁體中文翻譯 (zh-TW)</span>
+        <span id="cacheIndicator"></span>
+      </div>
+      <div id="zhOutput" class="placeholder">請點擊「開始收音」並開始說越南文...</div>
+    </section>
+
+    <section class="card">
+      <div class="card-label">
+        <span>越南語語音辨識 (vi-VN)</span>
+      </div>
+      <div id="viOutput">
+        <span id="viFinal"></span>
+        <span id="viInterim"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-label">
+        <span>歷史紀錄</span>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+
+    <p class="notice">
+      建議使用 Chrome 或 Edge 瀏覽器以獲得最佳 Web Speech API 支援。使用前請確認程式碼最上方的 <code>GAS_URL</code> 已替換為您的部署網址。
+    </p>
+  </div>
+
+  <script>
+    // 請將此處替換為您的 Google Apps Script 部署網址（結尾為 /exec）
+    const GAS_URL = "YOUR_GAS_URL";
+
+    const DEBOUNCE_MS = 350;
+
+    // DOM 元素
+    const toggleBtn = document.getElementById("toggleBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusBadge = document.getElementById("statusBadge");
+    const statusText = document.getElementById("statusText");
+    const latencyText = document.getElementById("latencyText");
+    const cacheIndicator = document.getElementById("cacheIndicator");
+    const zhOutput = document.getElementById("zhOutput");
+    const viFinal = document.getElementById("viFinal");
+    const viInterim = document.getElementById("viInterim");
+    const historyList = document.getElementById("historyList");
+
+    // 狀態與快取
+    const translationCache = new Map();
+    let isListening = false;
+    let recognition = null;
+    let debounceTimer = null;
+    let lastRequestedText = "";
+    let currentAbortController = null;
+
+    // 檢查瀏覽器支援度
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function setStatus(state, text) {
+      statusBadge.className = "badge" + (state ? ` ${state}` : "");
+      statusText.textContent = text;
+    }
+
+    function updateZhDisplay(text, isFromCache = false) {
+      if (!text) return;
+      zhOutput.classList.remove("placeholder");
+      zhOutput.textContent = text;
+      cacheIndicator.textContent = isFromCache ? "⚡ 快取命中" : "";
+    }
+
+    function addHistoryItem(viText, zhText) {
+      if (!viText || !zhText) return;
+      const item = document.createElement("div");
+      item.className = "history-item";
+      item.innerHTML = `<div class="h-zh"></div><div class="h-vi"></div>`;
+      item.querySelector(".h-zh").textContent = zhText;
+      item.querySelector(".h-vi").textContent = viText;
+      historyList.prepend(item);
+
+      // 最多保留 20 筆紀錄
+      while (historyList.children.length > 20) {
+        historyList.removeChild(historyList.lastChild);
+      }
+    }
+
+    async function translateText(text, isFinal = false) {
+      const cleaned = text.trim();
+      if (!cleaned) return;
+
+      // 1. 檢查快取
+      if (translationCache.has(cleaned)) {
+        const cachedZh = translationCache.get(cleaned);
+        updateZhDisplay(cachedZh, true);
+        latencyText.textContent = "0";
+        if (isFinal) addHistoryItem(cleaned, cachedZh);
+        return;
+      }
+
+      if (GAS_URL === "YOUR_GAS_URL" || !GAS_URL.endsWith("/exec")) {
+        setStatus("error", "請先設定 GAS_URL");
+        zhOutput.classList.remove("placeholder");
+        zhOutput.textContent = "請先在 index.html 中將 GAS_URL 替換為有效的 /exec 網址。";
+        return;
+      }
+
+      // 取消上一次尚未完成的請求，避免舊結果覆蓋新結果
+      if (currentAbortController) {
+        currentAbortController.abort();
+      }
+      currentAbortController = new AbortController();
+
+      setStatus("translating", "翻譯中...");
+      const startTime = performance.now();
+
+      try {
+        const url = `${GAS_URL}?text=${encodeURIComponent(cleaned)}`;
+        const response = await fetch(url, {
+          method: "GET",
+          signal: currentAbortController.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        const elapsed = Math.round(performance.now() - startTime);
+        latencyText.textContent = elapsed;
+
+        const zhText = data && data.zh ? data.zh : "";
+        if (zhText) {
+          translationCache.set(cleaned, zhText);
+          updateZhDisplay(zhText, false);
+          if (isFinal) addHistoryItem(cleaned, zhText);
+        }
+
+        if (isListening) {
+          setStatus("listening", "收音中...");
+        } else {
+          setStatus("", "待命");
+        }
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        console.error("翻譯請求失敗:", err);
+        setStatus("error", "翻譯失敗");
+      }
+    }
+
+    function scheduleTranslate(text, isFinal = false) {
+      const cleaned = text.trim();
+      if (!cleaned || (cleaned === lastRequestedText && !isFinal)) return;
+
+      clearTimeout(debounceTimer);
+
+      if (isFinal) {
+        lastRequestedText = cleaned;
+        translateText(cleaned, true);
+        return;
+      }
+
+      debounceTimer = setTimeout(() => {
+        lastRequestedText = cleaned;
+        translateText(cleaned, false);
+      }, DEBOUNCE_MS);
+    }
+
+    function initRecognition() {
+      if (!SpeechRecognition) {
+        setStatus("error", "瀏覽器不支援語音辨識");
+        toggleBtn.disabled = true;
+        zhOutput.textContent = "您的瀏覽器不支援 Web Speech API，請改用 Chrome 或 Edge。";
+        return null;
+      }
+
+      const rec = new SpeechRecognition();
+      rec.lang = "vi-VN";
+      rec.continuous = true;
+      rec.interimResults = true;
+
+      rec.onstart = () => {
+        isListening = true;
+        toggleBtn.textContent = "停止收音";
+        toggleBtn.classList.add("active");
+        setStatus("listening", "收音中...");
+      };
+
+      rec.onresult = (event) => {
+        let interimTranscript = "";
+        let finalTranscript = "";
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript;
+          } else {
+            interimTranscript += transcript;
+          }
+        }
+
+        if (finalTranscript) {
+          viFinal.textContent = finalTranscript;
+          viInterim.textContent = "";
+          scheduleTranslate(finalTranscript, true);
+        } else if (interimTranscript) {
+          viInterim.textContent = interimTranscript;
+          scheduleTranslate(interimTranscript, false);
+        }
+      };
+
+      rec.onerror = (event) => {
+        console.error("SpeechRecognition error:", event.error);
+        if (event.error === "not-allowed") {
+          setStatus("error", "麥克風權限被拒絕");
+          isListening = false;
+          toggleBtn.textContent = "開始收音";
+          toggleBtn.classList.remove("active");
+        } else if (event.error !== "no-speech") {
+          setStatus("error", `錯誤: ${event.error}`);
+        }
+      };
+
+      rec.onend = () => {
+        // 若使用者未手動停止，自動重啟以維持連續辨識
+        if (isListening) {
+          try {
+            rec.start();
+          } catch (e) {
+            console.warn("無法自動重啟語音辨識:", e);
+          }
+        } else {
+          toggleBtn.textContent = "開始收音";
+          toggleBtn.classList.remove("active");
+          setStatus("", "待命");
+        }
+      };
+
+      return rec;
+    }
+
+    recognition = initRecognition();
+
+    toggleBtn.addEventListener("click", () => {
+      if (!recognition) return;
+      if (isListening) {
+        isListening = false;
+        recognition.stop();
+      } else {
+        try {
+          recognition.start();
+        } catch (e) {
+          console.warn("啟動失敗:", e);
+        }
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      clearTimeout(debounceTimer);
+      lastRequestedText = "";
+      viFinal.textContent = "";
+      viInterim.textContent = "";
+      zhOutput.textContent = "請點擊「開始收音」並開始說越南文...";
+      zhOutput.classList.add("placeholder");
+      latencyText.textContent = "--";
+      cacheIndicator.textContent = "";
+      historyList.innerHTML = "";
+    });
+  </script>
+</body>
+</html>
